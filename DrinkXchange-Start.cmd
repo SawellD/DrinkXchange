@@ -1,7 +1,7 @@
 @echo off
 cd /d "%~dp0"
 if not exist "node_modules\.bin\next.cmd" (
-  call npm.cmd ci
+  call npm.cmd ci --ignore-scripts
   if errorlevel 1 goto failed
 )
 if not exist ".next\BUILD_ID" (

@@ -11,7 +11,7 @@ Install **Node.js 24** with npm. On Windows, double-click **DrinkXchange-Start.c
 Alternatively, run these commands from the project directory.
 
 ```sh
-npm ci
+npm ci --ignore-scripts
 npm run build
 npm start
 ```

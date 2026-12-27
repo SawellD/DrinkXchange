@@ -11,7 +11,7 @@ Für den lokalen Betrieb brauchst du **Node.js 24** mit npm. Unter Windows kanns
 Alternativ im Projektordner ausführen.
 
 ```sh
-npm ci
+npm ci --ignore-scripts
 npm run build
 npm start
 ```
