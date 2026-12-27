@@ -22,6 +22,8 @@ npm start
 | Point of sale | [Sales](http://localhost:3070/verkauf) | Counter PIN, counter QR code or admin PIN |
 | Guests and projector | [Live board](http://localhost:3070/live) | Public, no navigation or exact sales figures |
 
+Double-click or double-tap the lightning bolt at the top left of the live board to enter the admin PIN. A single tap does nothing. Select Back to return to the board.
+
 **The default admin PIN is `333333`.** Sign in at `/admin`, open **System → Sprache / Language** and choose **English**. This changes the interface on every device. Custom names and messages are preserved.
 
 Before providing access to others, open **System → Change admin PIN**. Enter the current PIN and the new six-digit PIN twice. The PIN must be different from all counter PINs. Other admin devices are signed out. The new PIN survives restarts, backup restores and resets.

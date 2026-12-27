@@ -22,6 +22,8 @@ npm start
 | Kasse | [Verkauf](http://localhost:3070/verkauf) | Theken-PIN, persönlicher QR-Code oder Admin-PIN |
 | Beamer und Gäste | [Live-Börse](http://localhost:3070/live) | Öffentlich, ohne Menü oder Verkaufszahlen |
 
+Auf der Live-Seite öffnet ein Doppelklick oder Doppeltipp auf den Blitz oben links die Admin-PIN-Eingabe. Ein einzelner Klick öffnet kein Menü. Mit „Zurück“ kehrst du zur Börse zurück.
+
 **Die Standard-Admin-PIN ist `333333`.** Ändere sie vor der Freigabe unter **Einstellungen → System → Admin-PIN ändern**. Gib die aktuelle und zweimal die neue sechsstellige PIN ein. Die neue PIN darf keiner Theke gehören. Andere Admin-Geräte werden abgemeldet. Die PIN bleibt bei Neustart, Wiederherstellung und Zurücksetzen erhalten.
 
 Unter **System → Sprache / Language** wählst du Deutsch oder Englisch für alle Geräte. Eigene Getränkenamen und Veranstaltungstexte bleiben erhalten.

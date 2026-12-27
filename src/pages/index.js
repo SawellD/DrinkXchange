@@ -310,7 +310,38 @@ function Board({ m, time }) {
     </main>
   );
 }
-function Login({ page, send, busy }) {
+function LiveBrand({ showName, open }) {
+  const tr = useText();
+  const lastTap = useRef(null);
+  return (
+    <div className="brand live-brand">
+      <button
+        type="button"
+        className="admin-shortcut"
+        aria-label={tr("Doppelklick für Admin-Anmeldung")}
+        onDoubleClick={open}
+        onClick={(e) => {
+          if (e.detail === 0) return open();
+          const now = e.timeStamp;
+          if (lastTap.current !== null && now - lastTap.current <= 420) {
+            lastTap.current = null;
+            open();
+          } else lastTap.current = now;
+        }}
+      >
+        <span>
+          <Bolt />
+        </span>
+      </button>
+      {showName && (
+        <b>
+          Drink<em>Xchange</em>
+        </b>
+      )}
+    </div>
+  );
+}
+function Login({ page, send, busy, cancel }) {
   const tr = useText();
 
   return (
@@ -337,6 +368,11 @@ function Login({ page, send, busy }) {
       <button className="primary" disabled={busy}>
         {tr("Anmelden")} <ArrowRight />
       </button>
+      {cancel && (
+        <button type="button" disabled={busy} onClick={cancel}>
+          {tr("Zurück")}
+        </button>
+      )}
     </form>
   );
 }
@@ -1070,6 +1106,7 @@ export default function App() {
     [busy, B] = useState(false),
     [note, N] = useState(""),
     [time, H] = useState(0),
+    [unlock, setUnlock] = useState(false),
     [full, F] = useState(false);
   const msg = useRef(),
     lock = useRef(false),
@@ -1104,6 +1141,10 @@ export default function App() {
         return false;
       }
       if (v.ticket) return v;
+      if (v.ok && b?.action === "login" && p === "admin" && page === "live") {
+        location.assign("/admin");
+        return true;
+      }
       if (v.ok) return request(p);
       if (nr === seq.current) {
         if (v.language === "en" && v.title === "Getränkebörse")
@@ -1122,7 +1163,9 @@ export default function App() {
     if (lock.current) return false;
     lock.current = true;
     B(true);
-    const result = await request(page, { event: m.event, rev: m.rev, ...b });
+    const target =
+      page === "live" && unlock && b.action === "login" ? "admin" : page;
+    const result = await request(target, { event: m.event, rev: m.rev, ...b });
     if (result && message) notify(message);
     B(false);
     lock.current = false;
@@ -1187,16 +1230,15 @@ export default function App() {
           <header>
             <div className="identity">
               {page === "live" && m && <Logo m={m} side="left" />}
-              {(page !== "live" || m?.display?.brand !== false) && (
+              {page === "live" ? (
+                <LiveBrand
+                  showName={m?.display?.brand !== false}
+                  open={() => setUnlock(true)}
+                />
+              ) : (
                 <a
                   className="brand"
-                  href={
-                    page === "live"
-                      ? undefined
-                      : m?.role === "seller"
-                        ? "/verkauf"
-                        : "/live"
-                  }
+                  href={m?.role === "seller" ? "/verkauf" : "/live"}
                 >
                   <span>
                     <Bolt />
@@ -1281,7 +1323,19 @@ export default function App() {
         )}
         {m &&
           (page === "live" ? (
-            <Board {...{ m, time }} />
+            unlock ? (
+              <Login
+                page="admin"
+                send={send}
+                busy={busy}
+                cancel={() => {
+                  setUnlock(false);
+                  N("");
+                }}
+              />
+            ) : (
+              <Board {...{ m, time }} />
+            )
           ) : m.role === "guest" ? (
             <Login {...{ page, send, busy }} />
           ) : page === "verkauf" ? (

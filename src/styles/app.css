@@ -748,7 +748,7 @@ th:first-child {
   }
 }
 @media (max-width: 680px) {
-  .live .brand {
+  .live .live-brand b {
     display: none;
   }
   .live header {
@@ -1583,12 +1583,17 @@ body:has([data-theme="brome"]),
   .live .identity:empty {
     display: none;
   }
+  .live header {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
   .live .identity {
-    position: absolute;
-    left: 8px;
+    gap: 4px;
+  }
+  .live .status {
+    gap: 5px;
   }
   .live .event-name {
-    padding-left: 12vw;
+    min-width: 0;
   }
   .lobby {
     min-height: 70svh;
@@ -2113,8 +2118,37 @@ main.seller {
   }
 }
 
-.live .brand {
-  cursor: default;
+.live .live-brand {
+  display: flex;
+  align-items: center;
+}
+.live-brand b {
+  font-weight: inherit;
+}
+.live .live-brand .admin-shortcut,
+.live .live-brand .admin-shortcut:hover:enabled {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  min-height: 42px;
+  min-width: 42px;
+  font: inherit;
+  user-select: none;
+  touch-action: manipulation;
+}
+.live .login button {
+  width: 100%;
+  margin-top: 12px;
+}
+.live .login {
+  align-self: center;
+}
+@media (max-width: 680px) {
+  .live .live-brand .admin-shortcut span {
+    margin: 0;
+    width: 34px;
+    height: 34px;
+  }
 }
 .ticker[data-sparse] .row {
   font-size: clamp(12px, min(3.55vw, calc(var(--row-size) * 0.385)), 140px);
@@ -2199,9 +2233,6 @@ main.seller {
   }
   .live .identity:not(:empty) ~ .event-name {
     padding-left: 0;
-  }
-  .live .identity:has(.club) ~ .event-name {
-    padding-left: 13vw;
   }
 }
 .guest-code .qr button svg {
