@@ -1,125 +1,93 @@
 # DrinkXchange
 
-## English
+**[English guide](README.en.md) · [Versionsbeschreibung](RELEASE.md) · [GitHub](https://github.com/SawellD/DrinkXchange)**
 
-DrinkXchange is a self-hosted drink exchange web app for events, clubs, and festivals. It combines a mobile seller terminal with a Full HD market board that displays live prices, sales totals, and rotating discounts.
+DrinkXchange ist eine Getränkebörse für Veranstaltungen. Gäste verfolgen Preise auf einem Bildschirm oder ihrem Handy. Die Theken buchen Verkäufe im Browser. Alle Geräte verwenden denselben Server und dieselbe SQLite-Datenbank.
 
-### Features
+## In wenigen Minuten starten
 
-- Mobile-first seller interface with `+1`, `+5`, and `+10` sales buttons
-- SQLite-backed sales tracking
-- Automatic evaluation every 30 minutes
-- Configurable discount duration and whole-number discount value
-- Ten-minute active discount countdown
-- Full HD 16:9 highlight board with broker-style price rows
-- Clear active-offer pricing with original price, new price, and savings
-- Live sales chart with selectable time ranges and PNG/CSV export
-- PIN-protected administration area
-- Editable drink names and prices
-- Add and delete drinks from the administration area
-- Manual discounts and sales reset/overwrite tools
-- SQLite database backup download
-- English and German interface with UTF-8 support, including `ä`, `ü`, `ö`, and `ß`
-- Docker Compose deployment for Node.js 24
+Für den lokalen Betrieb brauchst du **Node.js 24** mit npm. Unter Windows kannst du **DrinkXchange-Start.cmd** doppelt anklicken. Beim ersten Start lädt das Skript die Abhängigkeiten und baut die App. Lass das Fenster während der Veranstaltung offen.
 
-### Technology
+Alternativ im Projektordner ausführen.
 
-- Next.js Pages Router
-- React
-- SQLite with `better-sqlite3`
-- Chart.js
-- Tailwind CSS and custom responsive CSS
-- Node.js 24
-- Docker Compose
-
-### Local development
-
-```bash
-npm install
-npm run dev
+```sh
+npm ci
+npm run build
+npm start
 ```
 
-Open `http://localhost:3000`.
+| Seite | Lokaler Aufruf | Zugang |
+| --- | --- | --- |
+| Verwaltung | [Einstellungen](http://localhost:3070/admin) | Admin-PIN |
+| Kasse | [Verkauf](http://localhost:3070/verkauf) | Theken-PIN, persönlicher QR-Code oder Admin-PIN |
+| Beamer und Gäste | [Live-Börse](http://localhost:3070/live) | Öffentlich, ohne Menü oder Verkaufszahlen |
 
-### Docker deployment
+**Die Standard-Admin-PIN ist `333333`.** Ändere sie vor der Freigabe unter **Einstellungen → System → Admin-PIN ändern**. Gib die aktuelle und zweimal die neue sechsstellige PIN ein. Die neue PIN darf keiner Theke gehören. Andere Admin-Geräte werden abgemeldet. Die PIN bleibt bei Neustart, Wiederherstellung und Zurücksetzen erhalten.
 
-```bash
+Unter **System → Sprache / Language** wählst du Deutsch oder Englisch für alle Geräte. Eigene Getränkenamen und Veranstaltungstexte bleiben erhalten.
+
+## Erste Veranstaltung
+
+1. **Getränke & Preise** öffnen, Getränke anlegen und speichern. „Aktiv“ schaltet den Verkauf frei. „Crash“ aktiviert die Teilnahme an Angeboten. Für ganze Marken oder Tokens null Nachkommastellen wählen.
+2. Unter **Theken** je Zugang einen Namen und eine eindeutige PIN mit 4 bis 8 Ziffern vergeben. Eine Theke entspricht einem Verkäufer. PIN und QR-Code erlauben parallele Anmeldungen. Deaktivieren meldet alle Geräte der Theke ab und entwertet den QR-Code. Nach dem Reaktivieren gilt die alte PIN, der QR-Code wird neu erzeugt. Eine Sitzung dauert maximal zwölf Stunden.
+3. **Design** und **Show** für Farben, Indikator, Logo, Lauftext, Begrüßung und Abschied anpassen. Der Regeltext folgt der Rundenlänge und dem gewählten Indikator.
+4. Unter **Zeitplan** Name, Einlass, Börsenstart und Börsenende eintragen. Das Datum bei einem Ende nach Mitternacht auf den Folgetag stellen. Die Uhrzeiten folgen der Zeitzone des Eingabegeräts. Ab Einlass läuft der Countdown. Beim Start wird die bisherige Veranstaltung archiviert und die erste Runde beginnt bei null. Alternativ „Sofortstart“ wählen.
+5. Unter **Steuerung → QR-Code für Gäste** die vom Handy erreichbare Serveradresse wählen und den QR-Code als PNG speichern. Im lokalen WLAN beispielsweise `http://192.168.1.50:3070` durch die Adresse des eigenen Rechners ersetzen. Bei externer Bereitstellung die öffentliche HTTPS-Adresse eintragen. Nur den Gäste-Code aushängen. Der Theken-Code erlaubt Buchungen.
+
+Eine neue Installation startet leer. **Steuerung → Test neu starten** lädt auf Wunsch Beispieldaten. Der Test archiviert eine laufende Veranstaltung.
+
+## Ablauf und Korrekturen
+
+Standardmäßig wird alle 30 Minuten das am seltensten verkaufte teilnehmende Getränk für 10 Minuten günstiger. Bei Gleichstand wird das Getränk bevorzugt, dessen letztes Angebot am längsten zurückliegt. Bei weiterem Gleichstand entscheidet das Los. Ohne Verkäufe gibt es kein Angebot. Automatische Angebote müssen bis zum Börsenende vollständig auslaufen können.
+
+Bei einem Start um 20 Uhr und Ende um 2 Uhr ist die erste Auswertung um 20:30 Uhr und die letzte um 1:30 Uhr. Nach dem letzten Angebot erscheint der Abschiedstext. An den Theken kann weiter zu Normalpreisen verkauft werden.
+
+Die Theke kann eigene Buchungen der aktuellen Runde korrigieren oder stornieren. Admins können unter **Theken → Buchungen** auch frühere Runden der aktuellen Veranstaltung bearbeiten. Der ursprüngliche Stückpreis bleibt erhalten. Unter **Statistik** stehen Verkaufszahlen und CSV-Export bereit.
+
+## Docker Compose und Portainer
+
+Für einen Linux-Server mit Docker Engine und Compose im ausgecheckten Projektordner ausführen.
+
+```sh
 docker compose up -d --build
+docker compose ps
+docker compose logs -f drinkxchange
 ```
 
-The application is available at `http://localhost:3000`. SQLite data is persisted through the `./database:/app/database` volume. To use another host port:
+Docker verwendet **Port 3000**. Die Verwaltung liegt unter `http://SERVER:3000/admin`. Der Container baut das Projekt aus dem Quellcode. Das benannte Volume `drinkxchange_data` hält die Daten über Neustarts und Containerwechsel hinweg. `docker compose down` stoppt den Stack. Die Option `-v` löscht auch das Volume.
 
-```bash
-PORT=8080 docker compose up -d --build
-```
+### Portainer auf einem Docker-Standalone-Host
 
-### Administration
+Sobald das Repository online ist, in **Stacks → Add stack → Repository** folgende Werte eintragen.
 
-Open `/debug` and authenticate with the admin PIN. The administration area can change display settings, language, currency, discount value, highlight colors, drinks, prices, sales values, and PIN. It also provides manual discount, reset, and database backup tools. Default PIN 5555
+| Feld | Wert |
+| --- | --- |
+| Name | `drinkxchange` |
+| Repository URL | `https://github.com/SawellD/DrinkXchange` |
+| Repository reference | `refs/heads/main` bei Hauptbranch main |
+| Compose path | `docker-compose.yml` |
+| Umgebungsvariable | `DX_ADMIN_PIN` als eigene sechsstellige Start-PIN |
 
-### Data and backups
+**Deploy the stack** wählen. Der Build benötigt den Inhalt des Repositorys. Bei einem privaten Repository muss Portainer dafür Leserechte haben. Der Stack setzt einen Host voraus, der lokale Compose-Builds unterstützt.
 
-The SQLite database is stored at `database/bierboerse.db`. Use the backup action in the protected administration area and store the downloaded `.db` file outside the project directory.
+Für den Cloudbetrieb vor der ersten Freigabe eine eigene Start-PIN über `DX_ADMIN_PIN` setzen. Diese Variable gilt nur beim ersten Einrichten des Admin-Zugangs. Danach die PIN in der App ändern. Für Oracle Cloud den Zugriff auf Port 3000 zunächst auf die eigene IP beschränken und für den öffentlichen Betrieb HTTPS über einen Reverse Proxy verwenden. Der App-Server selbst spricht HTTP. Eine Instanz pro Datenbank betreiben.
 
----
+## Sicherung und Updates
 
-## Deutsch
+- **Sicherungen** enthält automatische Kopien im Abstand von 15 Minuten, maximal 96 automatische Stände. Manuelle Sicherungen bleiben bis zum Löschen. Wiederherstellen ersetzt die Veranstaltungsdaten und erstellt vorher eine zusätzliche Kopie.
+- Sicherungen enthalten keine PINs, Thekenzugänge oder Sitzungen. Für einen vollständigen Umzug den Server stoppen und **den gesamten Ordner `database/v2/`** einschließlich `counter.key` bzw. das gesamte Docker-Volume sichern. Bewahre die Kopie geschützt auf.
+- Das Löschen einer Theke entfernt den Zugang. Bereits gebuchte Umsätze bleiben erhalten. **Sicherungen → Auf leere Grundversion zurücksetzen** löscht Veranstaltungen, Buchungen, Theken und Einstellungen nach Eingabe von `LEEREN`. Admin-PIN und vorhandene Sicherungen bleiben erhalten.
+- Vor Updates Daten sichern. Lokal den Server stoppen, den Code aktualisieren und die drei Befehle aus dem Schnellstart erneut ausführen. Docker mit demselben Stacknamen und Volume neu bauen. Lokale Daten werden nicht automatisch nach Docker übernommen.
 
-DrinkXchange ist eine selbst gehostete Getränkebörsen-Web-App für Veranstaltungen, Vereine und Festivals. Sie verbindet eine mobile Verkaufskasse mit einer Full-HD-Markttafel, die Preise, Verkaufszahlen und wechselnde Rabatte live anzeigt.
+## Projektstruktur
 
-### Funktionen
+| Pfad | Inhalt |
+| --- | --- |
+| `src/pages/` | Seiten und API |
+| `src/components/` | Bedienoberflächen und Anzeigen |
+| `src/lib/` | Börsenlogik, Zugänge, Sicherungen und Übersetzungen |
+| `src/styles/` | Layout und Farbdesigns |
+| `tests/` | Automatisierte Tests |
+| `database/v2/` | Lokale Laufzeitdaten, von Git und Docker-Build ausgeschlossen |
 
-- Mobile Verkaufsoberfläche mit Verkaufsschaltflächen `+1`, `+5` und `+10`
-- Verkaufsverwaltung mit SQLite
-- Automatische Auswertung alle 30 Minuten
-- Konfigurierbare Rabattdauer und ganzzahliger Rabattwert
-- Zehn-Minuten-Countdown für aktive Rabatte
-- Full-HD-Markttafel im 16:9-Format mit Börsenoptik
-- Deutliche Angebotsanzeige mit Originalpreis, neuem Preis und Ersparnis
-- Live-Verkaufsdiagramm mit auswählbaren Zeiträumen und PNG/CSV-Export
-- PIN-geschützter Administrationsbereich
-- Getränkenamen und Preise bearbeiten
-- Getränke hinzufügen und löschen
-- Manuelle Rabatte sowie Verkaufswerte zurücksetzen und überschreiben
-- SQLite-Datenbank als Backup herunterladen
-- Englische und deutsche Oberfläche mit UTF-8-Unterstützung für `ä`, `ü`, `ö` und `ß`
-- Deployment mit Docker Compose und Node.js 24
-
-### Technologie
-
-- Next.js Pages Router
-- React
-- SQLite mit `better-sqlite3`
-- Chart.js
-- Tailwind CSS und eigenes responsives CSS
-- Node.js 24
-- Docker Compose
-
-### Lokale Entwicklung
-
-```bash
-npm install
-npm run dev
-```
-
-Die App ist anschließend unter `http://localhost:3000` erreichbar.
-
-### Deployment mit Docker
-
-```bash
-docker compose up -d --build
-```
-
-Die Anwendung ist unter `http://localhost:3000` erreichbar. Die SQLite-Daten bleiben über das Volume `./database:/app/database` erhalten. Für einen anderen Host-Port:
-
-```bash
-PORT=8080 docker compose up -d --build
-```
-
-### Administration
-
-`/debug` öffnen und mit der Admin-PIN anmelden. Dort lassen sich Anzeigeeinstellungen, Sprache, Währung, Rabattwert, Highlight-Farben, Getränke, Preise, Verkaufswerte und PIN ändern. Außerdem stehen manuelle Rabatte, Zurücksetzen und Datenbank-Backups zur Verfügung.Standard PIN 5555
-
-### Daten und Backups
-
-Die SQLite-Datenbank liegt unter `database/bierboerse.db`. Das Backup im geschützten Administrationsbereich verwenden und die heruntergeladene `.db`-Datei außerhalb des Projektordners speichern.
+Für die Entwicklung `npm run dev` verwenden. `npm test` prüft die Anwendungslogik, `npm run build` erstellt die Produktionsversion. Entwicklung und Produktionsserver verwenden lokal denselben Port 3070.
