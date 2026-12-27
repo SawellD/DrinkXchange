@@ -2,6 +2,10 @@
 
 [Deutsch](README.md) · [Release notes](RELEASE.md) · [GitHub](https://github.com/SawellD/DrinkXchange)
 
+## Keep the live display awake
+
+On HTTPS or localhost the visible live page requests a screen wake lock automatically. A green sun confirms it is active. Tap to toggle it for this view. Switching tabs releases the lock and returning requests it again. Tap a dim sun to retry after battery saver or a warning triangle for details. For public HTTP addresses on Windows, use [PowerToys Awake](https://learn.microsoft.com/en-us/windows/powertoys/awake) with Keep screen on enabled. Check the projector's own sleep timer separately.
+
 DrinkXchange runs a drinks exchange for parties and events. Guests follow prices from their phones or a projector. Staff record sales in a browser. All devices connect to a single server with a SQLite database.
 
 ## Quick start
@@ -39,6 +43,10 @@ Before providing access to others, open **System → Change admin PIN**. Enter t
 New installations start empty. **Controls → Restart test** loads sample data and archives the current event.
 
 ## Rounds and sales
+
+During an event, use the **Availability** switches on the admin dashboard to mark drinks sold out or available across all counters. This blocks new sales and offers and ends any running offer for that drink. Existing receipts are preserved. All active drinks are available again when the next event starts.
+
+The board uses Server-Sent Events and falls back to polling automatically. Preview the countdown and price change in the show settings.
 
 By default, every 30 minutes the least sold eligible drink goes on sale for 10 minutes. Ties favour the drink that has waited longest for an offer. Remaining ties are random. No sales means no offer. An automatic offer must fit completely before closing.
 

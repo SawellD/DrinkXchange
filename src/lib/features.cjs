@@ -91,19 +91,22 @@ function graph(db, s, now, drinks) {
     )
     .all(s.event, Math.min(begin, s.start), now);
   const bucket = Math.max(1000, Math.ceil((now - s.start + 1) / 16));
-  let cursor = 0;
+  let cursor = 0,
+    qty = 0;
   for (const r of rows) {
     r.values = JSON.parse(r.items);
     if (r.t >= begin)
       activity[Math.min(29, Math.floor((r.t - begin) / 60000))] +=
         r.values.reduce((a, x) => a + x.n, 0);
   }
-  for (let i = 1; i <= 16; i++) {
+  for (let i = drinks.length ? 1 : 16; i <= 16; i++) {
     while (cursor < rows.length && rows[cursor].t < s.start + i * bucket) {
       const r = rows[cursor++];
       if (r.t >= s.start)
-        for (const x of r.values)
+        for (const x of r.values) {
           counts.set(x.id, (counts.get(x.id) || 0) + x.n);
+          qty += x.n;
+        }
     }
     const ranks = [...new Set(drinks.map((d) => counts.get(d.id) || 0))].sort(
       (a, b) => a - b,
@@ -112,6 +115,10 @@ function graph(db, s, now, drinks) {
       traces.get(d.id).push(levelFor(counts.get(d.id) || 0, ranks));
   }
   const peak = Math.max(1, ...activity);
-  return { activity: activity.map((x) => Math.round((x / peak) * 12)), traces };
+  return {
+    activity: activity.map((x) => Math.round((x / peak) * 12)),
+    traces,
+    current: { counts, qty },
+  };
 }
 module.exports = { appearance, schedule, graph, levelFor };

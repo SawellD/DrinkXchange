@@ -1,8 +1,13 @@
 import { useText, translate, Language } from "../lib/i18n";
+import { watchDisplay } from "../lib/wakeLock.cjs";
+import { watchLive } from "../lib/watchLive.cjs";
 import { Appearance, Stage, Lobby, Marquee, Logo } from "../components/Show";
 import { Counters, Receipts } from "../components/Counters";
 import {
   KeyRound,
+  Sun,
+  Moon,
+  SunDim,
   Store,
   Palette,
   CalendarClock,
@@ -23,7 +28,7 @@ import {
   hints,
 } from "../components/CrashIndicator";
 import Head from "next/head";
-import { useEffect, useState, useRef } from "react";
+import { memo, useEffect, useState, useRef } from "react";
 import {
   Zap,
   Beer,
@@ -93,7 +98,7 @@ function SymbolIcon({ d }) {
 function Bolt() {
   return <Zap fill="currentColor" />;
 }
-function Chart({ activity }) {
+const Chart = memo(function Chart({ activity }) {
   const y = 170 - activity.at(-1) * 12;
   const line = activity
     .map((n, i) => (i ? "L" : "M") + (i * 550) / 29 + " " + (170 - n * 12))
@@ -123,7 +128,67 @@ function Chart({ activity }) {
       <circle cx="550" cy={y} r="5" fill="currentColor" />
     </svg>
   );
-}
+});
+const DrinkRows = memo(function DrinkRows({ m, deal, scrolling }) {
+  const tr = useText();
+  return (
+    <div className="belt">
+      {Array.from({ length: scrolling ? 2 : 1 }, (_, copy) => (
+        <div className="drink-list" key={copy} aria-hidden={copy === 1}>
+          {m.drinks.map((x) => {
+            const active = deal?.id === x.id,
+              leader = x.level === 100 && !active;
+            return (
+              <div
+                key={x.id}
+                className={
+                  "row " +
+                  (x.soldOut
+                    ? "sold-out"
+                    : active
+                      ? "active"
+                      : leader
+                        ? "leader"
+                        : "")
+                }
+              >
+                <div className="drink">
+                  <SymbolIcon d={x} />
+                  <b>{x.name}</b>
+                </div>
+                <b className="price">
+                  {x.soldOut ? "–" : money(active ? deal.price : x.price, m)}
+                </b>
+                <div className="meter">
+                  {x.soldOut ? (
+                    <span className="stock-tag">{tr("Ausverkauft")}</span>
+                  ) : active ? (
+                    <strong>
+                      <Bolt /> {tr("Angebot aktiv")}
+                    </strong>
+                  ) : m.secret ? (
+                    <b className="mystery">? ? ?</b>
+                  ) : x.level == null ? (
+                    "–"
+                  ) : (
+                    <>
+                      <CrashIndicator
+                        trace={x.trace}
+                        mode={m.indicator}
+                        level={x.level}
+                      />
+                      {leader && <Bolt />}
+                    </>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+});
 function Board({ m, time }) {
   const tr = useText();
 
@@ -163,6 +228,7 @@ function Board({ m, time }) {
       </main>
     );
   const top = m.drinks.some((x) => x.level === 100);
+  const soldOut = m.drinks.length > 0 && m.drinks.every((x) => x.soldOut);
   return (
     <main
       className={
@@ -174,6 +240,18 @@ function Board({ m, time }) {
       {" "}
       <Stage {...{ m, time, d, money }} />
       <section className={"hero " + (d ? "deal" : "")}>
+        {d && (
+          <div
+            className="offer-time"
+            aria-hidden="true"
+            style={{
+              transform:
+                "scaleX(" +
+                Math.min(1, (deal.until - time) / (m.duration * 60000)) +
+                ")",
+            }}
+          />
+        )}
         <Chart activity={m.activity} />
         {!d && (
           <span className="activity-label">
@@ -183,15 +261,19 @@ function Board({ m, time }) {
         <div className="heroText">
           <div className="kicker">
             <Bolt />
-            {m.paused
-              ? tr("Börse pausiert")
-              : d
-                ? lastChance
-                  ? tr("Letzte Chance")
-                  : tr("Market Crash · Jetzt günstiger")
-                : tr("Nächster Market Crash")}
+            {soldOut
+              ? tr("Verfügbarkeit")
+              : m.paused
+                ? tr("Börse pausiert")
+                : d
+                  ? lastChance
+                    ? tr("Letzte Chance")
+                    : tr("Market Crash · Jetzt günstiger")
+                  : tr("Nächster Market Crash")}
           </div>
-          {d ? (
+          {soldOut ? (
+            <h1>{tr("Alles ausverkauft")}</h1>
+          ) : d ? (
             <>
               <h1>{d.name}</h1>
               <div className="special">
@@ -204,21 +286,23 @@ function Board({ m, time }) {
             <div className="digits">{timer(m.next - time)}</div>
           )}
         </div>
-        <div className="heroRight">
-          {d ? (
-            <>
-              <span>{tr("Endet in")}</span>
-              <strong>{timer(deal.until - time)}</strong>
-            </>
-          ) : (
-            <>
-              <Clock3 />
-              {m.paused
-                ? tr("Pause")
-                : tr("Um") + " " + clock(m.next, m) + " " + tr("Uhr")}
-            </>
-          )}
-        </div>
+        {!soldOut && (
+          <div className="heroRight">
+            {d ? (
+              <>
+                <span>{tr("Endet in")}</span>
+                <strong>{timer(deal.until - time)}</strong>
+              </>
+            ) : (
+              <>
+                <Clock3 />
+                {m.paused
+                  ? tr("Pause")
+                  : tr("Um") + " " + clock(m.next, m) + " " + tr("Uhr")}
+              </>
+            )}
+          </div>
+        )}
       </section>
       <div className="table">
         <div className="row labels">
@@ -239,52 +323,7 @@ function Board({ m, time }) {
           data-sparse={m.drinks.length < opts.rows ? "yes" : undefined}
           style={{ "--cycle": m.drinks.length * opts.speed + "s" }}
         >
-          <div className="belt">
-            {Array.from({ length: scrolling ? 2 : 1 }, (_, copy) => (
-              <div className="drink-list" key={copy} aria-hidden={copy === 1}>
-                {m.drinks.map((x) => {
-                  const active = d?.id === x.id,
-                    leader = x.level === 100 && !active;
-                  return (
-                    <div
-                      key={x.id}
-                      className={
-                        "row " + (active ? "active" : leader ? "leader" : "")
-                      }
-                    >
-                      <div className="drink">
-                        <SymbolIcon d={x} />
-                        <b>{x.name}</b>
-                      </div>
-                      <b className="price">
-                        {money(active ? deal.price : x.price, m)}
-                      </b>
-                      <div className="meter">
-                        {active ? (
-                          <strong>
-                            <Bolt /> {tr("Angebot aktiv")}
-                          </strong>
-                        ) : m.secret ? (
-                          <b className="mystery">? ? ?</b>
-                        ) : x.level == null ? (
-                          "–"
-                        ) : (
-                          <>
-                            <CrashIndicator
-                              trace={x.trace}
-                              mode={m.indicator}
-                              level={x.level}
-                            />
-                            {leader && <Bolt />}
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
+          <DrinkRows m={m} deal={deal} scrolling={scrolling} />
         </div>
       </div>
       <footer>
@@ -310,6 +349,46 @@ function Board({ m, time }) {
     </main>
   );
 }
+function DisplayPower({ notify }) {
+  const tr = useText();
+  const [status, setStatus] = useState("paused");
+  const [attempt, retry] = useState(1);
+  useEffect(() => {
+    if (attempt) return watchDisplay(window, setStatus);
+  }, [attempt]);
+  const [Icon, label] = {
+    on: [Sun, "Bildschirm bleibt wach · Zum Ausschalten tippen"],
+    off: [Moon, "Bildschirm wach halten"],
+    paused: [SunDim, "Wachhalten pausiert · Erneut versuchen"],
+    http: [TriangleAlert, "Wachhalten erfordert HTTPS oder localhost."],
+    unsupported: [
+      TriangleAlert,
+      "Dieser Browser unterstützt das Wachhalten nicht.",
+    ],
+  }[status];
+  return (
+    <button
+      title={tr(label)}
+      aria-label={tr(label)}
+      onClick={() => {
+        if (Icon === TriangleAlert) return notify(label);
+        if (status === "on") {
+          retry(0);
+          setStatus("off");
+        } else {
+          setStatus("paused");
+          retry((n) => n + 1);
+        }
+      }}
+    >
+      <Icon
+        size={19}
+        color={status === "on" ? "var(--green)" : "currentColor"}
+      />
+    </button>
+  );
+}
+
 function LiveBrand({ showName, open }) {
   const tr = useText();
   const lastTap = useRef(null);
@@ -388,6 +467,7 @@ function Seller({ m, send, busy, time, online }) {
   }, [m.event]);
   const deal = m.deal && m.deal.until > time ? m.deal : null;
   const price = (d) => (deal?.id === d.id ? deal.price : d.price);
+  const unavailable = m.drinks.some((d) => d.soldOut && cart[d.id]);
   const items = m.drinks
     .filter((d) => cart[d.id])
     .map((d) => ({ id: d.id, n: cart[d.id] }));
@@ -476,19 +556,20 @@ function Seller({ m, send, busy, time, online }) {
             key={d.id}
             className={
               "tile " +
+              (d.soldOut ? "sold-out " : "") +
               (deal?.id === d.id ? "active" : "") +
               (cart[d.id] ? " picked" : "")
             }
           >
             <button
-              disabled={disabled || !!pending}
+              disabled={disabled || !!pending || d.soldOut}
               onClick={() => change(d, 1)}
             >
               <SymbolIcon d={d} />
               <b>{d.name}</b>
               <span>
                 {deal?.id === d.id && <Zap />}
-                {money(price(d), m)}
+                {d.soldOut ? tr("Ausverkauft") : money(price(d), m)}
               </span>
             </button>
             {!quick && (
@@ -503,7 +584,7 @@ function Seller({ m, send, busy, time, online }) {
                 {cart[d.id] || 0}
                 <button
                   aria-label={d.name + " " + tr("mehr")}
-                  disabled={disabled || !!pending}
+                  disabled={disabled || !!pending || d.soldOut}
                   onClick={() => change(d, 1)}
                 >
                   <Plus />
@@ -524,14 +605,28 @@ function Seller({ m, send, busy, time, online }) {
               <button aria-label={tr("Leeren")} onClick={() => set({})}>
                 <Trash2 />
               </button>
-              <button
-                className="primary"
-                disabled={disabled || !items.length}
-                onClick={() => buy(items)}
-              >
-                <Check />
-                {tr("Buchen ·")} {money(total, m)}
-              </button>
+              {unavailable ? (
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    const next = { ...cart };
+                    for (const drink of m.drinks)
+                      if (drink.soldOut) delete next[drink.id];
+                    set(next);
+                  }}
+                >
+                  {tr("Ausverkaufte Artikel entfernen")}
+                </button>
+              ) : (
+                <button
+                  className="primary"
+                  disabled={disabled || !items.length}
+                  onClick={() => buy(items)}
+                >
+                  <Check />
+                  {tr("Buchen ·")} {money(total, m)}
+                </button>
+              )}
             </div>
           )
         )}
@@ -807,7 +902,12 @@ function Admin({ m, send, busy }) {
                   <h2>{tr("Manuelles Angebot")}</h2>
                   <div className="actions">
                     {m.admin.c.drinks
-                      .filter((d) => d.active && d.eligible)
+                      .filter(
+                        (d) =>
+                          d.active &&
+                          d.eligible &&
+                          !m.drinks.find((x) => x.id === d.id)?.soldOut,
+                      )
                       .map((d) => (
                         <button
                           disabled={busy || m.normalOnly}
@@ -829,6 +929,46 @@ function Admin({ m, send, busy }) {
                 </>
               )}
             </section>
+            {!m.setup && !m.ended && (
+              <section className="panel">
+                <h2>{tr("Verfügbarkeit")}</h2>
+                <p>
+                  {tr("Gilt für alle Theken bis zur nächsten Veranstaltung.")}
+                </p>
+                <div className="stock-list">
+                  {m.drinks.map((d) => (
+                    <button
+                      key={d.id}
+                      type="button"
+                      disabled={busy}
+                      role="switch"
+                      aria-checked={!d.soldOut}
+                      aria-label={d.name + " · " + tr("Verfügbar")}
+                      onClick={() => {
+                        if (
+                          m.deal?.id === d.id &&
+                          !confirm(
+                            tr(
+                              "Angebot beenden und {name} als ausverkauft markieren?",
+                              { name: d.name },
+                            ),
+                          )
+                        )
+                          return;
+                        action("stock", { id: d.id, soldOut: !d.soldOut });
+                      }}
+                    >
+                      <SymbolIcon d={d} />
+                      <b>{d.name}</b>
+                      <span>
+                        {d.soldOut ? tr("Ausverkauft") : tr("Verfügbar")}
+                      </span>
+                      <i aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
             <section className="panel">
               <GuestCode m={m} />
             </section>
@@ -1121,6 +1261,13 @@ export default function App() {
     N(s);
     msg.current = setTimeout(() => N(""), 4000);
   }
+  function receive(v) {
+    if (v.language === "en" && v.title === "Getränkebörse")
+      v.title = translate("en", v.title);
+    M(v);
+    H(v.now);
+    O(true);
+  }
   async function request(p, b) {
     const nr = ++seq.current;
     try {
@@ -1146,13 +1293,7 @@ export default function App() {
         return true;
       }
       if (v.ok) return request(p);
-      if (nr === seq.current) {
-        if (v.language === "en" && v.title === "Getränkebörse")
-          v.title = translate("en", v.title);
-        M(v);
-        H(v.now);
-        O(true);
-      }
+      if (nr === seq.current) receive(v);
       return true;
     } catch {
       if (nr === seq.current) O(false);
@@ -1188,7 +1329,9 @@ export default function App() {
       if (!lock.current) await request(p);
       if (alive) job = setTimeout(poll, 1500);
     }
-    if (code) {
+    let stopLive;
+    if (p === "live") stopLive = watchLive(window, receive, O);
+    else if (code) {
       lock.current = true;
       request(p, { action: "login", code }).finally(() => {
         lock.current = false;
@@ -1199,6 +1342,7 @@ export default function App() {
     document.addEventListener("fullscreenchange", fullscreen);
     return () => {
       alive = false;
+      stopLive?.();
       clearTimeout(job);
       document.removeEventListener("fullscreenchange", fullscreen);
     };
@@ -1285,6 +1429,9 @@ export default function App() {
               <span className={online ? "dot" : "dot off"} />
               {online ? "Live" : "Offline"}
               <b>{time ? clock(time, m) : "–"}</b>
+              {page === "live" && m && !unlock && (
+                <DisplayPower notify={notify} />
+              )}
               {page === "live" ? (
                 <button
                   className="screen"

@@ -1,3 +1,15 @@
+# DrinkXchange 2.1.0
+
+Die Live-Börse verteilt Änderungen über einen gemeinsamen Datenstrom. Der neue Countdown zeigt die letzten zehn Sekunden als Ring. Beim Crash erscheinen Getränk und Preiswechsel, danach zeigt ein Balken die verbleibende Angebotszeit. Unter **Steuerung → Verfügbarkeit** können Admins Getränke für alle Theken als ausverkauft markieren. Der Status endet mit der Veranstaltung. Die Live-Seite hält unterstützte Bildschirme über HTTPS oder localhost wach.
+
+Für das Update den bestehenden Git-Stack in Portainer über **Pull and redeploy** aktualisieren. Compose baut das Image neu. Das bisherige Volume und Port 3000 bleiben erhalten. Geöffnete Seiten einmal neu laden.
+
+## English
+
+The live board now streams shared updates. A ten-second countdown ring leads into the drink and price reveal, followed by a time bar. Admins can mark drinks sold out across all counters for the current event. The live page requests a screen wake lock over HTTPS or localhost.
+
+Use **Pull and redeploy** on the existing Portainer Git stack. Compose rebuilds the image with the same volume and port 3000. Reload open pages once.
+
 # DrinkXchange 2.0.1
 
 Dieses Wartungsupdate aktualisiert die Pakete zu allen 20 gemeldeten Dependabot-Hinweisen. Next.js 16.5.3, React und React DOM 19.3.1, sharp 0.35.6, source-map-js 1.3.0 und semver 7.8.6 sind im Lockfile festgelegt. Die lokale Installation verwendet die mitgelieferten SQLite-Binärdateien. Ein Doppelklick oder Doppeltipp auf den Blitz der Live-Seite öffnet die Admin-PIN-Eingabe.

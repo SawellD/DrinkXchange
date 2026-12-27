@@ -1,5 +1,6 @@
 services:
   drinkxchange:
+    pull_policy: build
     build:
       context: .
     ports:

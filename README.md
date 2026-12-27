@@ -4,6 +4,10 @@
 
 DrinkXchange ist eine Getränkebörse für Veranstaltungen. Gäste verfolgen Preise auf einem Bildschirm oder ihrem Handy. Die Theken buchen Verkäufe im Browser. Alle Geräte verwenden denselben Server und dieselbe SQLite-Datenbank.
 
+## Live-Anzeige wach halten
+
+Über HTTPS oder localhost fordert die sichtbare Live-Seite automatisch eine Bildschirmsperre gegen Standby an. Die grüne Sonne bestätigt, dass sie aktiv ist. Antippen schaltet sie für diese Ansicht aus oder wieder ein. Beim Tabwechsel gibt die Seite die Sperre frei und fordert sie bei Rückkehr erneut an. Eine blasse Sonne erlaubt einen neuen Versuch, etwa nach dem Energiesparmodus. Beim Warndreieck zeigt ein Klick den Grund an. Bei einer öffentlichen HTTP-Adresse kannst du am Windows-PC alternativ [PowerToys Awake](https://learn.microsoft.com/de-de/windows/powertoys/awake) mit eingeschaltetem Bildschirm nutzen. Prüfe den Abschalttimer des Beamers separat.
+
 ## In wenigen Minuten starten
 
 Für den lokalen Betrieb brauchst du **Node.js 24** mit npm. Unter Windows kannst du **DrinkXchange-Start.cmd** doppelt anklicken. Beim ersten Start lädt das Skript die Abhängigkeiten und baut die App. Lass das Fenster während der Veranstaltung offen.
@@ -39,6 +43,10 @@ Unter **System → Sprache / Language** wählst du Deutsch oder Englisch für al
 Eine neue Installation startet leer. **Steuerung → Test neu starten** lädt auf Wunsch Beispieldaten. Der Test archiviert eine laufende Veranstaltung.
 
 ## Ablauf und Korrekturen
+
+Unter **Steuerung → Verfügbarkeit** kannst du während der Veranstaltung Getränke für alle Theken als ausverkauft markieren und wieder freigeben. Der Status sperrt neue Verkäufe und Angebote. Ein laufendes Angebot dieses Getränks endet sofort. Gebuchte Verkäufe bleiben erhalten. Beim nächsten Veranstaltungsstart sind alle aktiven Getränke wieder verfügbar.
+
+Die Live-Seite nutzt Server-Sent Events. Ohne Streaming wechselt sie automatisch zu regelmäßigen Abfragen. Countdown und Preiswechsel kannst du unter **Show → Vorschau** testen.
 
 Standardmäßig wird alle 30 Minuten das am seltensten verkaufte teilnehmende Getränk für 10 Minuten günstiger. Bei Gleichstand wird das Getränk bevorzugt, dessen letztes Angebot am längsten zurückliegt. Bei weiterem Gleichstand entscheidet das Los. Ohne Verkäufe gibt es kein Angebot. Automatische Angebote müssen bis zum Börsenende vollständig auslaufen können.
 

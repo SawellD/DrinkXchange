@@ -160,9 +160,13 @@ function create(file, started = Date.now(), withDemo = false) {
       }
     return { counts, income, qty };
   }
+  function eligible(s) {
+    return s.c.drinks.filter(
+      (d) => d.active && d.eligible && !s.soldOut?.includes(d.id),
+    );
+  }
   function candidates(s, counts) {
-    return s.c.drinks
-      .filter((d) => d.active && d.eligible)
+    return eligible(s)
       .map((d) => ({ ...d, n: counts.get(d.id) || 0 }))
       .sort((a, b) => a.n - b.n);
   }
@@ -294,6 +298,10 @@ function create(file, started = Date.now(), withDemo = false) {
               const items = body.items.map((x) => {
                 const d = s.c.drinks.find((d) => d.active && d.id === x.id);
                 check(d && integer(x.n, 1, 999));
+                check(
+                  !s.soldOut?.includes(d.id),
+                  "Getränk ausverkauft. Bitte Bestellung anpassen.",
+                );
                 return {
                   id: d.id,
                   name: d.name,
@@ -342,6 +350,14 @@ function create(file, started = Date.now(), withDemo = false) {
                 body.counts.some((n) => n > 0),
               "Mengen prüfen oder komplett stornieren.",
             );
+            if (role === "seller")
+              check(
+                previous.every(
+                  (item, i) =>
+                    !s.soldOut?.includes(item.id) || body.counts[i] <= item.n,
+                ),
+                "Getränk ausverkauft. Bitte Bestellung anpassen.",
+              );
             const items = previous
               .map((item, i) => ({ ...item, n: body.counts[i] }))
               .filter((x) => x.n);
@@ -369,6 +385,22 @@ function create(file, started = Date.now(), withDemo = false) {
             if (action === "language") {
               check(["de", "en"].includes(body.language));
               s.c.language = body.language;
+            } else if (action === "stock") {
+              check(
+                !s.setup &&
+                  !finished &&
+                  s.c.drinks.some((d) => d.active && d.id === id),
+              );
+              check(
+                typeof body.soldOut === "boolean" && body.rev === s.rev,
+                "Einstellungen wurden inzwischen geändert. Bitte neu laden.",
+              );
+              const soldOut = new Set(s.soldOut);
+              if (body.soldOut) {
+                soldOut.add(id);
+                if (s.deal?.id === id) endDeal(s, t);
+              } else soldOut.delete(id);
+              s.soldOut = [...soldOut];
             } else if (action === "clearMarket") {
               check(
                 body.rev === s.rev && body.confirm === "LEEREN",
@@ -558,15 +590,17 @@ function create(file, started = Date.now(), withDemo = false) {
               if (s.demo && s.c.digits !== body.c.digits)
                 s = reset(body.c, t, true, s.plan);
               s.c = body.c;
+              if (s.soldOut)
+                s.soldOut = s.soldOut.filter((id) =>
+                  s.c.drinks.some((d) => d.id === id),
+                );
               s.rev = randomUUID();
             } else if (action === "round") {
               round(s, t);
               s.freeze = 0;
             } else if (action === "stop") endDeal(s, t);
             else if (action === "offer") {
-              const d = s.c.drinks.find(
-                (d) => d.active && d.eligible && d.id === id,
-              );
+              const d = eligible(s).find((d) => d.id === id);
               check(d);
               offer(s, d, t);
             } else check(false);
@@ -591,13 +625,14 @@ function create(file, started = Date.now(), withDemo = false) {
         const secret =
           !noMore && display.secret > 0 && next - t <= display.secret * minute;
         const hidden = secret || noMore || waiting;
-        const { activity, traces } = graph(
+        const { activity, traces, current } = graph(
           db,
           s,
           t,
-          s.c.drinks.filter((d) => d.active && d.eligible),
+          !hidden && ["curve", "trend"].includes(s.c.indicator)
+            ? eligible(s)
+            : [],
         );
-        const current = totals(s, s.start, t + 1);
         const list = candidates(s, current.counts);
         const ranks = [...new Set(list.map((d) => d.n))];
         const { drinks, title, interval, duration, unit, plural, digits } = s.c;
@@ -605,8 +640,9 @@ function create(file, started = Date.now(), withDemo = false) {
         const visible = drinks
           .filter((d) => d.active)
           .map((d) => {
+            const soldOut = s.soldOut?.includes(d.id);
             const level =
-              hidden || !d.eligible
+              hidden || !d.eligible || soldOut
                 ? null
                 : levelFor(current.counts.get(d.id) || 0, ranks);
             return {
@@ -614,6 +650,7 @@ function create(file, started = Date.now(), withDemo = false) {
               name: d.name,
               price: d.price,
               icon: d.icon,
+              ...(soldOut ? { soldOut: true } : {}),
               level,
               ...(!hidden && ["curve", "trend"].includes(s.c.indicator)
                 ? { trace: traces.get(d.id) }

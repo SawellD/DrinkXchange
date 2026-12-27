@@ -1,7 +1,7 @@
 import { useText } from "../lib/i18n";
 import { useState, useEffect } from "react";
 import { hints } from "./CrashIndicator";
-import { Zap, Check } from "lucide-react";
+import { Zap, Check, ArrowRight } from "lucide-react";
 export function Logo({ m, side }) {
   const tr = useText();
 
@@ -104,9 +104,21 @@ export function Stage({ m, time, d, money }) {
   if (m.display.show && d && elapsed >= 0 && elapsed < duration) {
     const phase = elapsed / duration;
     return (
-      <section className="blast" key={m.deal.since}>
+      <section
+        className="blast crash-reveal"
+        key={m.deal.since}
+        style={{
+          "--draw": Math.min(1.7, duration * 0.26) + "s",
+          opacity: Math.min(1, (duration - elapsed) * 3),
+        }}
+      >
         <p>{m.banner || m.title}</p>
-        <svg viewBox="0 0 600 200" preserveAspectRatio="none">
+        <svg
+          className="crash-line"
+          aria-hidden="true"
+          viewBox="0 0 600 200"
+          preserveAspectRatio="none"
+        >
           <path
             pathLength="1"
             d="M0 21 L80 47 122 30 213 99 240 72 270 83 305 58 391 154 438 124 503 171 524 158 580 190"
@@ -116,21 +128,52 @@ export function Stage({ m, time, d, money }) {
           />
         </svg>
         <b>MARKET CRASH</b>
-        {phase > 0.31 && <h1>{d.name}</h1>}
-        {phase > 0.55 && (
-          <div>
-            <s>{money(d.price, m)}</s> → {money(m.deal.price, m)}
+        {phase >= 0.2 && <h1>{d.name}</h1>}
+        {phase >= 0.36 && (
+          <div className="crash-price">
+            <s>{money(d.price, m)}</s>
+            <ArrowRight aria-hidden="true" />
+            <span>{money(m.deal.price, m)}</span>
           </div>
         )}
       </section>
     );
   }
-  if (m.display.countdown && m.upcoming && !d && left <= 10 && left > 0)
+  if (m.display.countdown && m.upcoming && !d && left <= 10 && left >= 0)
     return (
-      <section className="blast">
+      <section className={"blast crash-count" + (left <= 3 ? " final" : "")}>
         <p>{m.banner || m.title}</p>
         <b>MARKET CRASH IN</b>
-        <strong key={left}>{left}</strong>
+        <div className="count-ring">
+          <svg
+            viewBox="0 0 200 200"
+            fill="none"
+            stroke="currentColor"
+            aria-hidden="true"
+          >
+            <circle
+              cx="100"
+              cy="100"
+              r="95"
+              pathLength="60"
+              strokeDasharray=".22 .78"
+              strokeWidth="5"
+              opacity=".55"
+            />
+            <circle cx="100" cy="100" r="85" strokeWidth="6" opacity=".14" />
+            <circle
+              cx="100"
+              cy="100"
+              r="85"
+              pathLength="100"
+              strokeDasharray="100"
+              strokeLinecap="round"
+              strokeWidth="6"
+              strokeDashoffset={100 - Math.max(0, (m.next - time) / 100)}
+            />
+          </svg>
+          <strong key={left}>{left || <Zap fill="currentColor" />}</strong>
+        </div>
       </section>
     );
   return null;
@@ -152,7 +195,10 @@ function Preview({ m, display, money, stop }) {
       window.removeEventListener("keydown", escape);
     };
   }, []);
-  const d = m.drinks[0] || { name: tr("Beispiel"), price: 2 * 10 ** m.digits },
+  const d = m.drinks.find((drink) => !drink.soldOut) || {
+      name: tr("Beispiel"),
+      price: 2 * 10 ** m.digits,
+    },
     since = start + 3000;
   const mock = {
     ...m,

@@ -16,6 +16,59 @@ function setup() {
   });
   return { run, read, act, order, s };
 }
+test("Stock is admin-only and blocks new sales without changing receipts", () => {
+  const { act, order, read, run } = setup();
+  const original = order(["1", "3"]);
+  const stock = { id: "1", soldOut: true };
+  act(1, "buy", original, "seller");
+  for (const role of ["guest", "seller"])
+    assert.throws(() => act(2, "stock", stock, role), /anmelden/);
+  act(2, "stock", stock);
+  for (const role of ["guest", "seller", "admin"]) {
+    const drink = run(role, {}, 2 * minute).drinks[0];
+    assert.equal(drink.soldOut, true);
+    assert.equal(drink.level, null);
+  }
+  assert.throws(
+    () => act(3, "buy", order(["2", "1"]), "seller"),
+    /ausverkauft/,
+  );
+  assert.throws(
+    () => act(3, "correct", { id: original.id, counts: [2, 1] }, "seller"),
+    /ausverkauft/,
+  );
+  assert.throws(() => act(3, "offer", { id: "1" }));
+  act(4, "buy", original, "seller");
+  assert.equal(read(4).admin.qty, 2);
+  act(4, "stock", { ...stock, soldOut: false });
+  act(5, "buy", order(["1"]), "seller");
+  assert.equal(read(5).admin.qty, 3);
+});
+test("Stock changes preserve other offers and apply for one event only", () => {
+  const { act, read, order } = setup();
+  act(1, "buy", order(["1", "2", "3", "4"]));
+  act(2, "stock", { id: "5", soldOut: true });
+  assert.equal(read(30).deal.id, "6");
+  act(31, "stock", { id: "2", soldOut: true });
+  assert.equal(read(31).deal.id, "6");
+  const after = act(32, "stock", { id: "6", soldOut: true });
+  assert.equal(after.deal, null);
+  assert.equal(after.admin.history[0].until, 32 * minute);
+  const configured = act(33, "config", { c: after.admin.c });
+  assert.equal(configured.drinks[5].soldOut, true);
+  const next = act(34, "reset", { rev: configured.rev });
+  assert.equal(
+    next.drinks.some((d) => d.soldOut),
+    false,
+  );
+});
+test("No crash or countdown when all candidates are sold out", () => {
+  const { act, read, order, s } = setup();
+  act(1, "buy", order(["1"]));
+  for (const d of s.drinks) act(2, "stock", { id: d.id, soldOut: true });
+  assert.equal(read(29).upcoming, false);
+  assert.equal(read(30).deal, null);
+});
 test("Zero sales win, half-open intervals, discount and expiry", () => {
   const { act, read, order } = setup();
   act(29.99, "buy", order(["1", "2", "3", "5", "6"]), "seller");

@@ -3,11 +3,12 @@ import { networkInterfaces } from "node:os";
 import { randomBytes } from "node:crypto";
 import { counters } from "../../lib/counters.cjs";
 import { create } from "../../lib/market.cjs";
+import { createLiveFeed } from "../../lib/liveFeed.cjs";
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 
-let market, storage, backupError, accounts;
+let market, storage, backupError, accounts, live;
 let alarm;
 function armStart() {
   clearTimeout(alarm);
@@ -19,6 +20,7 @@ function armStart() {
     () => {
       try {
         market.run("guest");
+        live.invalidate();
         armStart();
       } catch (error) {
         console.error("Start verschoben", error);
@@ -43,6 +45,7 @@ function init() {
   if (!/^\d{6}$/.test(initialPin))
     throw Error("DX_ADMIN_PIN must have six digits");
   market = create(path.join(dir, "market.sqlite"));
+  live = createLiveFeed(market);
   const secret = path.join(dir, "counter.key");
   if (!fs.existsSync(secret))
     fs.writeFileSync(secret, randomBytes(32), { flag: "wx", mode: 0o600 });
@@ -67,6 +70,29 @@ export default function handler(req, res) {
   const { db } = market;
   const admin = req.query.page === "admin";
   const seller = req.query.page === "verkauf";
+  if (
+    req.method === "GET" &&
+    !admin &&
+    !seller &&
+    !req.query.logo &&
+    !req.query.backup
+  ) {
+    if (req.query.stream !== "1") return res.json(live.read());
+    res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+    res.setHeader("Cache-Control", "private, no-store, no-transform");
+    res.setHeader("X-Accel-Buffering", "no");
+    return new Promise((resolve) => {
+      const unsubscribe = live.subscribe((frame) => {
+        if (res.destroyed || res.writableEnded) return;
+        if (res.writableNeedDrain) return res.end();
+        res.write(frame);
+      });
+      res.once("close", () => {
+        unsubscribe();
+        resolve();
+      });
+    });
+  }
   const token = req.cookies.dx || "";
   const now = Date.now();
   const session = db
@@ -96,6 +122,7 @@ export default function handler(req, res) {
       actor,
       counter?.name || "Admin",
     );
+    if (body.action) live.invalidate();
     if (role === "seller") {
       result.counterId = actor;
       result.isAdmin = isAdmin;
@@ -202,6 +229,7 @@ export default function handler(req, res) {
       else if (action === "backup") storage.save();
       else {
         storage.restore(req.body.file);
+        live.invalidate();
         armStart();
       }
       return view();
